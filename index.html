@@ -1,0 +1,819 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>造岩鉱物ポイントカウンター</title>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/xlsx/dist/xlsx.full.min.js"></script>
+
+<style>
+:root {
+    --bg-main: #f8fafc;
+    --card-bg: #ffffff;
+    --text-main: #1e293b;
+    --text-muted: #64748b;
+    --border-color: #e2e8f0;
+    
+    --primary: #4f46e5;
+    --primary-hover: #4338ca;
+    --success: #10b981;
+    --success-hover: #059669;
+    --danger: #ef4444;
+    --danger-hover: #dc2626;
+    
+    --colorless-bg: #f0f7ff;
+    --colorless-border: #bcdbf7;
+    --colored-bg: #fff5f5;
+    --colored-border: #fbcbcb;
+}
+
+body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    margin: 0;
+    padding: 20px;
+    background: var(--bg-main);
+    color: var(--text-main);
+}
+
+.container {
+    max-width: 1400px;
+    margin: auto;
+}
+
+h1 {
+    font-size: 24px;
+    font-weight: 700;
+    margin-bottom: 20px;
+    color: var(--text-main);
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+h1::before {
+    content: "";
+    display: inline-block;
+    width: 6px;
+    height: 24px;
+    background: var(--primary);
+    border-radius: 3px;
+}
+
+.info-box {
+    background: var(--card-bg);
+    border-left: 4px solid var(--primary);
+    padding: 12px 16px;
+    border-radius: 0 8px 8px 0;
+    margin-bottom: 20px;
+    font-size: 13px;
+    line-height: 1.6;
+    color: var(--text-muted);
+    box-shadow: 0 1px 3px rgba(0,0,0,0.05);
+}
+
+.sheet-tabs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 15px;
+}
+
+.sheet-wrapper {
+    position: relative;
+    display: flex;
+    align-items: center;
+}
+
+.sheet-btn {
+    border: 1px solid var(--border-color);
+    padding: 8px 16px;
+    border-radius: 6px;
+    background: var(--card-bg);
+    cursor: pointer;
+    font-weight: 600;
+    font-size: 13px;
+    color: var(--text-main);
+    transition: all 0.2s;
+}
+
+.sheet-btn:hover {
+    background: #f1f5f9;
+}
+
+.sheet-btn.active {
+    background: var(--text-main);
+    color: white;
+    border-color: var(--text-main);
+}
+
+.sheet-btn.selected-group {
+    background: var(--primary);
+    color: white;
+    border-color: var(--primary);
+}
+
+.add-sheet {
+    background: var(--success);
+    color: white;
+    border: none;
+}
+.add-sheet:hover {
+    background: var(--success-hover);
+}
+
+.delete-btn {
+    position: absolute;
+    top: -6px;
+    right: -6px;
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    border: none;
+    background: var(--danger);
+    color: white;
+    font-size: 11px;
+    cursor: pointer;
+    display: none;
+    align-items: center;
+    justify-content: center;
+}
+
+.sheet-wrapper:hover .delete-btn {
+    display: flex;
+}
+
+.sample-memo {
+    width: 100%;
+    margin-bottom: 20px;
+    padding: 12px;
+    border-radius: 8px;
+    border: 1px solid var(--border-color);
+    font-size: 13px;
+    min-height: 50px;
+    box-sizing: border-box;
+    resize: vertical;
+    background: var(--card-bg);
+}
+.sample-memo:focus {
+    outline: 2px solid var(--primary);
+}
+
+.main-layout {
+    display: flex;
+    gap: 20px;
+    align-items: flex-start;
+}
+
+.left-panel {
+    flex: 1.3;
+}
+
+.right-panel {
+    flex: 1;
+    position: sticky;
+    top: 20px;
+}
+
+.section-title {
+    margin-top: 15px;
+    padding: 6px 12px;
+    border-radius: 6px;
+    font-size: 14px;
+    font-weight: 700;
+}
+
+.section-title.colorless {
+    background: var(--colorless-bg);
+    color: #1d4ed8;
+}
+
+.section-title.colored {
+    background: var(--colored-bg);
+    color: #b91c1c;
+}
+
+.grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+    gap: 10px;
+    margin-top: 10px;
+    margin-bottom: 20px;
+}
+
+.card {
+    background: var(--card-bg);
+    border: 1px solid var(--border-color);
+    border-radius: 8px;
+    padding: 10px;
+    transition: transform 0.1s, box-shadow 0.2s;
+}
+
+.card h3 {
+    text-align: center;
+    margin: 0;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    padding: 6px;
+    border-radius: 4px;
+    background: #f8fafc;
+    border: 1px solid var(--border-color);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.card h3.active-mineral {
+    background: var(--primary);
+    color: white;
+    border-color: var(--primary);
+    box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.3);
+}
+
+/* 数値入力ボックスのカスタムスタイル */
+.count-input {
+    font-size: 24px;
+    font-weight: 700;
+    text-align: center;
+    margin: 10px 0;
+    width: 100%;
+    border: 1px solid transparent;
+    background: transparent;
+    box-sizing: border-box;
+    color: var(--text-main);
+    -moz-appearance: textfield;
+}
+
+/* 入力ボックスの矢印（スピンボタン）を非表示にしてデザインをスッキリさせる */
+.count-input::-webkit-outer-spin-button,
+.count-input::-webkit-inner-spin-button {
+    -webkit-appearance: none;
+    margin: 0;
+}
+
+.count-input:focus {
+    border-color: var(--primary);
+    background: #ffffff;
+    border-radius: 6px;
+    outline: none;
+    box-shadow: 0 0 0 2px rgba(79, 70, 229, 0.1);
+}
+
+.button-row {
+    display: flex;
+    gap: 6px;
+}
+
+.button-row button {
+    border: none;
+    border-radius: 6px;
+    padding: 8px;
+    cursor: pointer;
+    font-size: 14px;
+    font-weight: bold;
+    flex: 1;
+    transition: background 0.1s;
+}
+
+.plus { background: #e6f4ea; color: #137333; }
+.plus:hover { background: #d2e3d6; }
+.minus { background: #fce8e6; color: #c5221f; }
+.minus:hover { background: #fad2cf; }
+
+.summary {
+    background: var(--card-bg);
+    border: 1px solid var(--border-color);
+    border-radius: 12px;
+    padding: 20px;
+}
+
+.summary h2 {
+    font-size: 18px;
+    margin-top: 0;
+    margin-bottom: 15px;
+    text-align: center;
+}
+
+.summary-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 10px;
+    margin-bottom: 15px;
+}
+
+.summary-box {
+    background: #f8fafc;
+    border: 1px solid var(--border-color);
+    border-radius: 8px;
+    padding: 10px;
+    text-align: center;
+}
+
+.summary-box h3 {
+    margin: 0 0 5px 0;
+    font-size: 11px;
+    color: var(--text-muted);
+    font-weight: 600;
+}
+
+.big {
+    font-size: 18px;
+    font-weight: 700;
+}
+
+table {
+    width: 100%;
+    border-collapse: collapse;
+    margin-top: 15px;
+    font-size: 13px;
+}
+
+th, td {
+    border: 1px solid var(--border-color);
+    padding: 8px;
+    text-align: center;
+}
+
+th {
+    background: #f8fafc;
+    color: var(--text-muted);
+    font-weight: 600;
+}
+
+.action-buttons {
+    display: flex;
+    gap: 8px;
+    justify-content: center;
+    margin-top: 15px;
+}
+
+.action {
+    background: var(--text-main);
+    color: white;
+    border: none;
+    border-radius: 6px;
+    padding: 8px 16px;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+}
+.action:hover {
+    background: #0f172a;
+}
+
+canvas {
+    margin-top: 20px;
+    background: var(--card-bg);
+    border: 1px solid var(--border-color);
+    border-radius: 8px;
+    padding: 10px;
+}
+
+@media(max-width:900px){
+    .main-layout { flex-direction: column; }
+    .right-panel { position: static; width: 100%; }
+}
+</style>
+</head>
+
+<body>
+
+<div class="container">
+
+<h1>造岩鉱物ポイントカウンター</h1>
+
+<div class="info-box">
+    💡 <strong>数値の直接入力:</strong> カウント部分の数値を書き換えて数値を直接変更できます。<br>
+    💡 <strong>鉱物名クリック:</strong> キーボード操作可能（Enter: ＋1 / Backspace: －1）<br>
+    💡 <strong>Sampleダブルクリック:</strong> 複数選択（青色アクティブ状態の複数サンプル合計を表示）
+</div>
+
+<div class="sheet-tabs" id="sheetTabs"></div>
+
+<textarea class="sample-memo" id="sampleMemo" placeholder="このSample全体のメモを入力してください（自動保存されます）" oninput="saveSampleMemo(this.value)"></textarea>
+
+<div class="main-layout">
+
+    <div class="left-panel">
+        <div class="section-title colorless">無色鉱物</div>
+        <div class="grid" id="colorlessGrid"></div>
+
+        <div class="section-title colored">有色鉱物</div>
+        <div class="grid" id="coloredGrid"></div>
+    </div>
+
+    <div class="right-panel">
+        <div class="summary">
+            <h2 id="summaryTitle">Sample 1 集計結果</h2>
+            
+            <div class="summary-grid">
+                <div class="summary-box">
+                    <h3>総ポイント</h3>
+                    <div class="big" id="totalCount">0</div>
+                </div>
+                <div class="summary-box">
+                    <h3>無色割合</h3>
+                    <div class="big" id="colorlessRatio">0%</div>
+                </div>
+                <div class="summary-box">
+                    <h3>有色割合</h3>
+                    <div class="big" id="coloredRatio">0%</div>
+                </div>
+            </div>
+
+            <table>
+                <thead>
+                    <tr>
+                        <th>鉱物</th>
+                        <th>P</th>
+                        <th>%</th>
+                    </tr>
+                </thead>
+                <tbody id="resultTable"></tbody>
+            </table>
+
+            <div class="action-buttons">
+                <button class="action" onclick="resetCounts()">リセット</button>
+                <button class="action" onclick="downloadExcel()">Excel保存</button>
+                <button class="action" onclick="showSelectedSamplesSummary()">選択Sample合計</button>
+            </div>
+
+            <canvas id="chart" height="340"></canvas>
+        </div>
+    </div>
+
+</div>
+
+</div>
+
+<script>
+// 鉱物データの定義
+const minerals = [
+    // 無色鉱物
+    {name:"石英", type:"無色", color: "#38bdf8"},
+    {name:"長石（カリ長石）", type:"無色", color: "#7dd3fc"},
+    {name:"長石（斜長石）", type:"無色", color: "#bae6fd"},
+    {name:"長石（その他・不明）", type:"無色", color: "#e0f2fe"},
+    {name:"無色鉱物（特定不能）", type:"無色", color: "#0284c7"},
+    
+    // 有色鉱物
+    {name:"黒雲母", type:"有色", color: "#9f1239"},
+    {name:"角閃石", type:"有色", color: "#e11d48"},
+    {name:"輝石", type:"有色", color: "#f43f5e"},
+    {name:"かんらん石", type:"有色", color: "#fecdd3"},
+    {name:"有色鉱物（特定不能）", type:"有色", color: "#ffe4e6"}
+];
+
+function getChartOrderMinerals() {
+    const order = [
+        "有色鉱物（特定不能）", 
+        "かんらん石", 
+        "輝石", 
+        "角閃石", 
+        "黒雲母",
+        "長石（その他・不明）", 
+        "長石（斜長石）", 
+        "長石（カリ長石）", 
+        "石英", 
+        "無色鉱物（特定不能）"
+    ];
+    return order.map(name => minerals.find(m => m.name === name)).filter(Boolean);
+}
+
+let samples = {};
+let currentSample = "Sample 1";
+let selectedMineral = null;
+let selectedSamples = [];
+
+function createEmptyCounts(){
+    let obj = { sampleMemo: "" };
+    minerals.forEach(m => { obj[m.name] = 0; });
+    return obj;
+}
+
+const savedData = localStorage.getItem("mineralCounterData");
+if(savedData){
+    const parsed = JSON.parse(savedData);
+    samples = parsed.samples;
+    currentSample = parsed.currentSample;
+    
+    const keyMap = {
+        "カリ長石": "長石（カリ長石）",
+        "斜長石": "長石（斜長石）",
+        "長石": "長石（その他・不明）"
+    };
+
+    Object.keys(samples).forEach(sName => {
+        Object.keys(keyMap).forEach(oldKey => {
+            if (samples[sName][oldKey] !== undefined) {
+                samples[sName][keyMap[oldKey]] = samples[sName][oldKey];
+                delete samples[sName][oldKey];
+            }
+        });
+
+        minerals.forEach(m => {
+            if(samples[sName][m.name] === undefined){
+                samples[sName][m.name] = 0;
+            }
+        });
+        if(samples[sName].sampleMemo === undefined) {
+            samples[sName].sampleMemo = "";
+        }
+    });
+}else{
+    samples["Sample 1"] = createEmptyCounts();
+}
+
+function saveToLocal(){
+    localStorage.setItem("mineralCounterData", JSON.stringify({ samples, currentSample }));
+}
+
+const colorlessGrid = document.getElementById("colorlessGrid");
+const coloredGrid = document.getElementById("coloredGrid");
+
+// 各鉱物のカードを生成（表示領域をinputタグに変更）
+minerals.forEach(mineral => {
+    const card = document.createElement("div");
+    card.className = "card";
+    card.innerHTML = `
+        <h3 id="title-${mineral.name}" onclick="selectMineral('${mineral.name}')" title="${mineral.name}">${mineral.name}</h3>
+        <input type="number" class="count-input" id="count-${mineral.name}" value="0" min="0" onchange="setCountDirectly('${mineral.name}', this.value)">
+        <div class="button-row">
+            <button class="plus" onclick="changeCount('${mineral.name}',1)">＋</button>
+            <button class="minus" onclick="changeCount('${mineral.name}',-1)">－</button>
+        </div>
+    `;
+    if(mineral.type === "無色"){
+        colorlessGrid.appendChild(card);
+    } else {
+        coloredGrid.appendChild(card);
+    }
+});
+
+function selectMineral(name){
+    selectedMineral = name;
+    minerals.forEach(m => {
+        document.getElementById(`title-${m.name}`).classList.remove("active-mineral");
+    });
+    document.getElementById(`title-${name}`).classList.add("active-mineral");
+}
+
+document.addEventListener("keydown", event => {
+    if(!selectedMineral) return;
+    // 入力フォームにフォーカスがある時はキーボードショートカットを無効化する
+    if(document.activeElement.classList.contains("count-input") || document.activeElement.id === "sampleMemo") return;
+
+    if(event.key === "Enter"){
+        event.preventDefault();
+        changeCount(selectedMineral, 1);
+    }
+    if(event.key === "Backspace"){
+        event.preventDefault();
+        changeCount(selectedMineral, -1);
+    }
+});
+
+function saveSampleMemo(text){
+    samples[currentSample].sampleMemo = text;
+    saveToLocal();
+}
+
+// ＋、－ボタンでのカウント変更
+function changeCount(name, value){
+    samples[currentSample][name] += value;
+    if(samples[currentSample][name] < 0){
+        samples[currentSample][name] = 0;
+    }
+    updateDisplay();
+    saveToLocal();
+}
+
+// 数値の直接入力時の処理
+function setCountDirectly(name, value){
+    let num = parseInt(value, 10);
+    if(isNaN(num) || num < 0) num = 0;
+    samples[currentSample][name] = num;
+    updateDisplay();
+    saveToLocal();
+}
+
+function updateDisplay(){
+    const counts = samples[currentSample];
+    minerals.forEach(mineral => {
+        const inputEl = document.getElementById(`count-${mineral.name}`);
+        // 現在ユーザーが文字を入力中でなければ、数値を画面に反映
+        if (document.activeElement !== inputEl) {
+            inputEl.value = counts[mineral.name];
+        }
+    });
+    document.getElementById("sampleMemo").value = counts.sampleMemo;
+    showSingleSummary(counts);
+    updateChart();
+    renderTabs();
+}
+
+function showSingleSummary(counts){
+    const total = Object.values(counts).filter(v => typeof v === "number").reduce((a,b) => a+b, 0);
+    let colorless = 0;
+    let colored = 0;
+    const table = document.getElementById("resultTable");
+    table.innerHTML = "";
+
+    minerals.forEach(mineral => {
+        const count = counts[mineral.name];
+        const ratio = total === 0 ? 0 : count / total * 100;
+        if(mineral.type === "無色"){ colorless += count; } else { colored += count; }
+
+        table.innerHTML += `
+            <tr>
+                <td>${mineral.name}</td>
+                <td>${count}</td>
+                <td>${ratio.toFixed(1)}%</td>
+            </tr>
+        `;
+    });
+
+    document.getElementById("summaryTitle").textContent = currentSample + " 集計結果";
+    document.getElementById("totalCount").textContent = total;
+    document.getElementById("colorlessRatio").textContent = total === 0 ? "0%" : (colorless/total*100).toFixed(1) + "%";
+    document.getElementById("coloredRatio").textContent = total === 0 ? "0%" : (colored/total*100).toFixed(1) + "%";
+}
+
+function showSelectedSamplesSummary(){
+    if(selectedSamples.length === 0){
+        alert("Sampleをダブルクリックして選択してください");
+        return;
+    }
+    let totalCounts = createEmptyCounts();
+    selectedSamples.forEach(name => {
+        const sample = samples[name];
+        minerals.forEach(mineral => {
+            totalCounts[mineral.name] += sample[mineral.name];
+        });
+    });
+
+    showSingleSummary(totalCounts);
+    
+    const chartMinerals = getChartOrderMinerals();
+    const total = minerals.reduce((sum, m) => sum + totalCounts[m.name], 0);
+    chart.data.datasets = chartMinerals.map(m => ({
+        label: m.name,
+        data: [total === 0 ? 0 : (totalCounts[m.name] / total * 100)],
+        backgroundColor: m.color,
+        barThickness: 35
+    }));
+    chart.update();
+
+    document.getElementById("summaryTitle").textContent = "選択Sample合計";
+}
+
+function renderTabs(){
+    const tabs = document.getElementById("sheetTabs");
+    tabs.innerHTML = "";
+
+    Object.keys(samples).forEach(name => {
+        const wrapper = document.createElement("div");
+        wrapper.className = "sheet-wrapper";
+
+        const btn = document.createElement("button");
+        let className = "sheet-btn";
+        if(name === currentSample) className += " active";
+        if(selectedSamples.includes(name)) className += " selected-group";
+        btn.className = className;
+        btn.textContent = name;
+
+        btn.onclick = () => {
+            currentSample = name;
+            updateDisplay();
+            saveToLocal();
+        };
+
+        btn.ondblclick = () => {
+            if(selectedSamples.includes(name)){
+                selectedSamples = selectedSamples.filter(s => s !== name);
+            } else {
+                selectedSamples.push(name);
+            }
+            renderTabs();
+            showSelectedSamplesSummary();
+        };
+
+        wrapper.appendChild(btn);
+
+        if(Object.keys(samples).length > 1){
+            const deleteBtn = document.createElement("button");
+            deleteBtn.className = "delete-btn";
+            deleteBtn.textContent = "×";
+            deleteBtn.onclick = e => {
+                e.stopPropagation();
+                if(confirm(`${name} を削除しますか？`)){
+                    delete samples[name];
+                    selectedSamples = selectedSamples.filter(s => s !== name);
+                    currentSample = Object.keys(samples)[0];
+                    updateDisplay();
+                    saveToLocal();
+                }
+            };
+            wrapper.appendChild(deleteBtn);
+        }
+        tabs.appendChild(wrapper);
+    });
+
+    const addBtn = document.createElement("button");
+    addBtn.className = "sheet-btn add-sheet";
+    addBtn.textContent = "＋ Sample追加";
+    addBtn.onclick = () => {
+        const keys = Object.keys(samples);
+        let maxNum = 0;
+        keys.forEach(k => {
+            const num = parseInt(k.replace("Sample ", ""));
+            if(!isNaN(num) && num > maxNum) maxNum = num;
+        });
+        const name = "Sample " + (maxNum + 1);
+        samples[name] = createEmptyCounts();
+        currentSample = name;
+        updateDisplay();
+        saveToLocal();
+    };
+    tabs.appendChild(addBtn);
+}
+
+function resetCounts(){
+    if(!confirm("現在のカウントをリセットしますか？")) return;
+    minerals.forEach(mineral => { samples[currentSample][mineral.name] = 0; });
+    samples[currentSample].sampleMemo = "";
+    updateDisplay();
+    saveToLocal();
+}
+
+function downloadExcel(){
+    const rows = [];
+    Object.keys(samples).forEach(sampleName => {
+        minerals.forEach(mineral => {
+            rows.push({
+                Sample: sampleName,
+                鉱物: mineral.name,
+                ポイント: samples[sampleName][mineral.name],
+                メモ: samples[sampleName].sampleMemo
+            });
+        });
+    });
+    const ws = XLSX.utils.json_to_sheet(rows);
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, "造岩鉱物");
+    XLSX.writeFile(wb, "造岩鉱物データ.xlsx");
+}
+
+const chartMinerals = getChartOrderMinerals();
+const ctx = document.getElementById("chart").getContext("2d");
+const chart = new Chart(ctx, {
+    type: "bar",
+    data: {
+        labels: ["比率 (%)"],
+        datasets: chartMinerals.map(m => ({
+            label: m.name,
+            data: [0],
+            backgroundColor: m.color,
+            barThickness: 35
+        }))
+    },
+    options: {
+        responsive: true,
+        scales: {
+            x: { stacked: true },
+            y: { stacked: true, max: 100, min: 0 }
+        },
+        plugins: {
+            legend: { position: "bottom", labels: { boxWidth: 12 } },
+            tooltip: {
+                callbacks: {
+                    label: function(context) {
+                        return `${context.dataset.label}: ${context.raw.toFixed(1)}%`;
+                    }
+                }
+            }
+        }
+    }
+});
+
+function updateChart(){
+    const counts = samples[currentSample];
+    const chartMinerals = getChartOrderMinerals();
+    const total = minerals.reduce((sum, m) => sum + counts[m.name], 0);
+    
+    chart.data.datasets.forEach((dataset, index) => {
+        const m = chartMinerals[index];
+        const count = counts[m.name];
+        dataset.data[0] = total === 0 ? 0 : (count / total * 100);
+    });
+    chart.update();
+}
+
+renderTabs();
+updateDisplay();
+</script>
+
+</body>
+</html>
